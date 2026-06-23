@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OwnershipType {
+  OWNER
+  HEIR
+  COMPANY
+  TENANT
+  POWER_OF_ATTORNEY
+  OTHER
+}
+
+enum MortgageStatus {
+  NONE
+  EXISTS
+  UNKNOWN
+}
+
+enum OCRStatus {
+  PENDING
+  MATCHED
+  REVIEW_REQUIRED
+  FAILED
+}
+
+model Project {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  city        String?
+  address     String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  properties Property[]
+  auditLogs  AuditLog[]
+
+  @@index([name])
+  @@index([city])
+  @@map("projects")
+}
+
+model Property {
+  id                  String   @id @default(uuid()) @db.Uuid
+  projectId           String   @map("project_id") @db.Uuid
+  block               String
+  parcel              String
+  subParcel           String?  @map("sub_parcel")
+  street              String?
+  floor               String?
+  areaSqm             Decimal? @map("area_sqm") @db.Decimal(10, 2)
+  commonPropertyShare Decimal? @map("common_property_share") @db.Decimal(12, 8)
+  deedNotes           String?  @map("deed_notes")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  project          Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenantProperties TenantProperty[]
+
+  @@unique([projectId, block, parcel, subParcel])
+  @@index([projectId])
+  @@index([block, parcel], map: "block_parcel_idx")
+  @@index([projectId, block, parcel], map: "properties_project_block_parcel_idx")
+  @@index([street])
+  @@map("properties")
+}
+
+model Tenant {
+  id            String    @id @default(uuid()) @db.Uuid
+  fullName      String    @map("full_name")
+  idNumber      String    @unique @map("id_number") @db.VarChar(9)
+  phone         String?
+  email         String?
+  birthDate     DateTime? @map("birth_date") @db.Date
+  hasDisability Boolean?  @map("has_disability")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  properties TenantProperty[]
+
+  @@index([fullName])
+  @@index([phone])
+  @@map("tenants")
+}
+
+model TenantProperty {
+  id               String         @id @default(uuid()) @db.Uuid
+  tenantId         String         @map("tenant_id") @db.Uuid
+  propertyId       String         @map("property_id") @db.Uuid
+  livesInProperty  Boolean?       @map("lives_in_property")
+  mortgageStatus   MortgageStatus @default(UNKNOWN) @map("mortgage_status")
+  ownershipType    OwnershipType  @default(OWNER) @map("ownership_type")
+  ownershipShare   Decimal?       @map("ownership_share") @db.Decimal(12, 8)
+  agreementSigned  Boolean        @default(false) @map("agreement_signed")
+  fullSignature    Boolean        @default(false) @map("full_signature")
+  signedAt         DateTime?      @map("signed_at") @db.Date
+  signingAttorney  String?        @map("signing_attorney")
+  signingNotes     String?        @map("signing_notes")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  property  Property          @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  documents SigningDocument[]
+
+  @@unique([tenantId, propertyId])
+  @@index([agreementSigned], map: "is_signed_idx")
+  @@index([propertyId, agreementSigned])
+  @@index([tenantId])
+  @@map("tenants_properties")
+}
+
+model SigningDocument {
+  id                String    @id @default(uuid()) @db.Uuid
+  tenantPropertyId  String?   @map("tenant_property_id") @db.Uuid
+  storageKey        String    @map("storage_key")
+  originalFileName  String?   @map("original_file_name")
+  mimeType          String    @map("mime_type")
+  fileHash          String?   @unique @map("file_hash")
+  extractedName     String?   @map("extracted_name")
+  extractedIdNumber String?   @map("extracted_id_number") @db.VarChar(9)
+  extractedDate     DateTime? @map("extracted_date") @db.Date
+  confidence        Decimal?  @db.Decimal(5, 4)
+  rawOcrResult      Json?     @map("raw_ocr_result")
+  ocrStatus         OCRStatus @default(PENDING) @map("ocr_status")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  tenantProperty TenantProperty? @relation(fields: [tenantPropertyId], references: [id], onDelete: SetNull)
+
+  @@index([tenantPropertyId])
+  @@index([extractedIdNumber])
+  @@index([ocrStatus])
+  @@map("signing_documents")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String?  @map("project_id") @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String   @map("entity_id")
+  beforeData  Json?    @map("before_data")
+  afterData   Json?    @map("after_data")
+  metadata    Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([projectId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("audit_logs")
+}

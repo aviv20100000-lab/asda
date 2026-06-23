@@ -1,0 +1,9 @@
+node_modules/
+.claude/
+.agents/
+security_bot/
+*.xlsx
+*.pdf
+analyze_form.mjs
+package-lock.json
+package.json
