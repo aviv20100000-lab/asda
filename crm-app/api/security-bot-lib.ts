@@ -370,7 +370,7 @@ export function buildDemoTargets(): ScanTarget[] {
     {
       key: "public_logs/app.log",
       content:
-        "{'timestamp':'2026-06-24T09:00:00Z','level':'INFO','event':'payment webhook debug','provider_key':'sk_live_1234567890ABCD','message':'temporary diagnostics enabled'}",
+        "{'timestamp':'2026-06-24T09:00:00Z','level':'INFO','event':'payment webhook debug','provider_key':'[REDACTED_API_KEY]','message':'temporary diagnostics enabled'}",
     },
     {
       key: "api/health.txt",
